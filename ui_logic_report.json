@@ -1,7 +1,9 @@
 {
-  "checkedAtUTC": "2026-11-16T13:13:57.330Z",
+  "checkedAtUTC": "2026-12-25T20:08:11.605Z",
   "status": "PASS",
   "checks": [
+    "word lists",
+    "recording range and folder names",
     "multi-handshape exclusions",
     "hidden sign persistence and restore",
     "combined repetition/exclusion filters",

@@ -1,6 +1,17 @@
 'use strict';
 const signs = window.ASL_DATA.signs;
 const storageKey = 'asl-sign-browser.shortlist.v1';
+// Named word lists for the "Word list" menu. To add one, add a line with the sign names (entryId in data.js).
+const wordLists = {
+  // The first 31 recorded words, without the ones in "problematic".
+  first31: ['better', 'deaf_1', 'drink', 'everyday', 'hello', 'hold_2', 'me', 'milk',
+    'must', 'this/it', 'tomorrow', 'water', 'why', 'woman_2', 'yes', 'you',
+    'dog', 'hot', 'like', 'my', 'where', 'who', 'will'],
+  // Words the glove models mix up with each other.
+  problematic: ['see', 'let_me_see', 'soon_1', 'thank_you', 'friday', 'I_love_you', 'oh_I_see', 'light_2'],
+};
+// Recording folders whose name is not the sign name. Characters a folder cannot have (this/it -> this_it) are handled below.
+const recordingAliases = {hold: 'hold_2'};
 const byId = new Map(signs.map(sign => [sign.id, sign]));
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,6 +21,24 @@ let activePlayer = null;
 const preferencesKey = 'asl-sign-browser.exclusions.v1';
 let hiddenSigns = new Set();
 let excludedHandshapes = new Set();
+let recordingCounts = null;   // entryId -> number of recordings; null while unknown (see loadRecordings)
+
+function countsBySign(folders) {
+  const byFolder = new Map(signs.map(s => [s.entryId.replace(/[^\w-]/g, '_'), s.entryId]));
+  const counts = new Map();
+  const unknown = [];
+  for (const [folder, count] of Object.entries(folders)) {
+    const entryId = byFolder.get(recordingAliases[folder] || folder);
+    if (entryId) counts.set(entryId, (counts.get(entryId) || 0) + count); else unknown.push(folder);
+  }
+  return {counts, unknown};
+}
+
+function inRecordingRange(sign, min, max) {
+  if (!recordingCounts) return true;
+  const count = recordingCounts.get(sign.entryId) || 0;
+  return (!min || count >= Number(min)) && (!max || count <= Number(max));
+}
 
 function readExclusions() {
   try {
@@ -55,9 +84,11 @@ function readShortlist() {
 
 function matchingSigns(items, filters, saved) {
   const query = normalize(filters.query);
-  return items.filter(s => (!query || normalize([s.entryId, s.name, ...s.translations].join(' ')).includes(query)) &&
+  const list = filters.wordList ? new Set(wordLists[filters.wordList]) : null;
+  return items.filter(s => (!list || list.has(s.entryId)) && (!query || normalize([s.entryId, s.name, ...s.translations].join(' ')).includes(query)) &&
     (!filters.handshape || s.handshape.id === filters.handshape) &&
-    !hiddenSigns.has(s.id) && !excludedHandshapes.has(s.handshape.id) &&
+    (list || (!hiddenSigns.has(s.id) && !excludedHandshapes.has(s.handshape.id))) &&   // a word list always shows all its signs
+    inRecordingRange(s, filters.minRecordings, filters.maxRecordings) &&
     (!filters.repetition || repetitionStatus(s) === filters.repetition) &&
     (!filters.motion || s.motion === filters.motion) && (!filters.shortlistOnly || saved.has(s.id)));
 }
@@ -149,9 +180,9 @@ function cardHTML(s) {
   const theme = s.motion === 'Static candidate' ? 'static' : s.motion === 'Unclear' ? 'unclear' : 'dynamic';
   return `<article class="card ${theme}" data-id="${e(s.id)}">
     <div class="card-top"><span class="rank">${s.rank}</span><h2><a href="${e(s.source)}" target="_blank" rel="noopener">${e(s.name)}</a></h2>
-    <button class="hide-sign" type="button" aria-label="Hide ${e(s.name)}">Hide</button><button class="save" type="button" data-id="${e(s.id)}" aria-pressed="false">&#9734;</button><button class="back" type="button" aria-label="Close video for ${e(s.name)}" hidden>&times;</button></div>
+    <button class="copy-name" type="button" aria-label="Copy ${e(s.name)}">Copy</button><button class="hide-sign" type="button" aria-label="Hide ${e(s.name)}">Hide</button><button class="save" type="button" data-id="${e(s.id)}" aria-pressed="false">&#9734;</button><button class="back" type="button" aria-label="Close video for ${e(s.name)}" hidden>&times;</button></div>
     <div class="card-body"><div class="card-summary"><div class="overview">${s.handshape.image ? `<img class="handshape" src="${e(s.handshape.image)}" alt="${e(s.handshape.name)} handshape" loading="lazy" width="90" height="90">` : '<span class="image-error">Image unavailable</span>'}</div><button class="play" type="button" aria-label="Play ${e(s.name)}">&#9654; Play</button></div>
-    ${repetitionStatus(s) === 'repeated' ? '<span class="repeat-label">Repeated movement</span>' : ''}<div class="video-wrap" hidden></div><p class="media-status error" role="status" hidden></p></div></article>`;
+    ${recordingCounts ? `<span class="recording-count">${recordingCounts.get(s.entryId) || 0} recordings</span>` : ''}${repetitionStatus(s) === 'repeated' ? '<span class="repeat-label">Repeated movement</span>' : ''}<div class="video-wrap" hidden></div><p class="media-status error" role="status" hidden></p></div></article>`;
 }
 
 function render() {
@@ -161,7 +192,9 @@ function render() {
     video.pause(); video.removeAttribute('src'); video.load();
   }
   videoPlayers.clear();
-  const visible = matchingSigns(signs, {query:$('search').value, handshape:$('handshape').value, motion:$('motion').value, repetition:$('repetition').value, shortlistOnly:$('shortlist-only').checked}, shortlist);
+  const visible = matchingSigns(signs, {query:$('search').value, handshape:$('handshape').value, motion:$('motion').value, repetition:$('repetition').value, shortlistOnly:$('shortlist-only').checked, wordList:$('word-list').value, minRecordings:$('min-recordings').value, maxRecordings:$('max-recordings').value}, shortlist);
+  if ($('sort').value === 'name') visible.sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric:true, sensitivity:'base'}));
+  $('cards').classList.toggle('in-list', !!$('word-list').value);
   $('cards').innerHTML = visible.map(cardHTML).join('');
   $('result-count').textContent = visible.length === signs.length ? `${signs.length} signs` : `${visible.length} / ${signs.length} signs`;
   $('empty').hidden = visible.length > 0;
@@ -191,6 +224,10 @@ function render() {
       catch (_) { $('storage-notice').hidden = false; $('storage-notice').textContent = 'Could not save shortlist. Export it to keep a copy.'; }
       if ($('shortlist-only').checked) render(); else updateShortlistUI();
     });
+    card.querySelector('.copy-name').addEventListener('click', event => {
+      const button = event.currentTarget;
+      navigator.clipboard?.writeText(sign.name).then(() => { button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy'; }, 1200); }).catch(() => {});
+    });
     card.querySelector('.play').addEventListener('click', () => playCard(card, sign));
     card.querySelector('.back').addEventListener('click', stopPlayer);
     card.querySelector('img')?.addEventListener('error', event => {
@@ -202,14 +239,40 @@ function render() {
 }
 
 function resetFilters() {
-  $('search').value = ''; $('handshape').value = ''; $('motion').value = ''; $('repetition').value = ''; $('shortlist-only').checked = false;
+  $('word-list').value = ''; $('sort').value = ''; $('search').value = ''; $('handshape').value = ''; $('motion').value = ''; $('repetition').value = ''; $('min-recordings').value = ''; $('max-recordings').value = ''; $('shortlist-only').checked = false;
   excludedHandshapes.clear(); saveExclusions(); render();
+}
+
+async function loadRecordings() {
+  let next = null;
+  let notice = '';
+  try {
+    const response = await fetch('api/recordings', {cache:'no-store'});
+    if (response.status === 404) throw new Error('Close the server window and open start.bat again.');
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error);
+    const {counts, unknown} = countsBySign(answer.counts);
+    next = counts;
+    if (unknown.length) notice = `Recorded, but not one of these ${signs.length} signs: ${unknown.join(', ')}`;
+  } catch (error) {
+    notice = `Recording counts are unavailable. ${error.message}`;
+  }
+  $('recordings-notice').textContent = notice;
+  $('recordings-notice').hidden = !notice;
+  $('min-recordings').disabled = $('max-recordings').disabled = !next;
+  const key = counts => JSON.stringify(counts && [...counts]);
+  if (key(next) === key(recordingCounts)) return;   // nothing new: do not interrupt a playing video
+  recordingCounts = next;
+  render();
 }
 
 const handshapeCounts = new Map();
 for (const sign of signs) handshapeCounts.set(sign.handshape.id, (handshapeCounts.get(sign.handshape.id) || 0) + 1);
 const handshapes = [...new Map(signs.map(s => [s.handshape.id, s.handshape])).values()].sort((a,b) =>
   handshapeCounts.get(b.id) - handshapeCounts.get(a.id) || a.id.localeCompare(b.id, 'en', {numeric:true}));
+for (const [name, words] of Object.entries(wordLists)) {
+  const option = document.createElement('option'); option.value = name; option.textContent = `${name} (${words.length})`; $('word-list').append(option);
+}
 for (const h of handshapes) {
   const option = document.createElement('option'); option.value = h.id; option.textContent = `${h.name} (${handshapeCounts.get(h.id)})`; $('handshape').append(option);
   const label = document.createElement('label');
@@ -224,8 +287,8 @@ for (const h of handshapes) {
 }
 $('restore-hidden').addEventListener('click', () => { hiddenSigns.clear(); saveExclusions(); render(); });
 $('clear-exclusions').addEventListener('click', () => { excludedHandshapes.clear(); saveExclusions(); render(); });
-$('search').addEventListener('input', render);
-for (const id of ['handshape','motion','repetition','shortlist-only']) $(id).addEventListener('change', render);
+for (const id of ['search','min-recordings','max-recordings']) $(id).addEventListener('input', render);
+for (const id of ['word-list','sort','handshape','motion','repetition','shortlist-only']) $(id).addEventListener('change', render);
 for (const id of ['reset','empty-reset']) $(id).addEventListener('click', resetFilters);
 $('export').addEventListener('click', () => {
   const selected = signs.filter(s => shortlist.has(s.id));
@@ -238,3 +301,5 @@ window.addEventListener('pagehide', stopPlayer);
 readShortlist();
 readExclusions();
 render();
+loadRecordings();
+window.addEventListener('focus', loadRecordings);   // pick up new takes when coming back from the recorder

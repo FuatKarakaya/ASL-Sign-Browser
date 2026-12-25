@@ -9,12 +9,14 @@ Download and extract this repository's ZIP, or clone it:
 ```powershell
 git clone https://github.com/FuatKarakaya/ASL-Sign-Browser.git
 cd ASL-Sign-Browser
-python -m http.server 8000 --bind 127.0.0.1
+python server.py
 ```
 
 For a ZIP download, open a terminal in the extracted folder (the one containing `index.html`) and run the last command. Python 3 is the only requirement to serve the files; all 200 MP4 videos and the prepared metadata are included. No data preparation or video downloads are needed.
 
 Open **http://127.0.0.1:8000/**. Stop with Ctrl+C. Use the same browser, hostname and port to retain your shortlist. Videos play locally; handshape images and external links require internet access. Visible cards preload their videos. Frequency determines card order, but the cards do not display frequency numbers.
+
+`server.py` also counts the glove recordings in `../recordings` (the app sits in `t-edge-gloves/words`) (one folder per word, one `.csv` per take; read only). Cards show the count and **Recordings min–max** filters by it; both ends are included, and 0–0 lists words with no recordings. Counts refresh when the page gets focus. Use `--recordings <folder>` for another location. Folder names that differ from the sign name go in `recordingAliases` in `app.js`; word lists are in `wordLists`.
 
 ## Preparation
 
@@ -22,7 +24,7 @@ Open **http://127.0.0.1:8000/**. Stop with Ctrl+C. Use the same browser, hostnam
 python prepare_data.py
 ```
 
-Python 3 standard library only. Downloads in `sources/` are reused and never overwritten, and the original `..\signdata.csv` is untouched. Generated outputs are replaced. Repository references are pinned in `sources/repository-commit.txt`.
+Python 3 standard library only. Downloads in `sources/` are reused and never overwritten. Generated outputs are replaced. Repository references are pinned in `sources/repository-commit.txt`.
 
 The source CSV is not valid UTF-8 or Windows-1252. Lossless Latin-1 decoding matches the existing garbled translation strings in the official visualization JSON. Upstream text artifacts are preserved. The output is UTF-8 with every original column and cell value retained. Blank/NA-style tokens are missing; literal `None` is a valid movement code.
 

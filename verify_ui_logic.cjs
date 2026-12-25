@@ -73,12 +73,22 @@ assert.equal(run('hiddenSigns.size'),1,'Reset must not silently restore hidden s
 assert.equal(getNode('repetition').value,'');
 run('hiddenSigns.clear(); saveExclusions()');
 assert.equal(run('matchingSigns(signs,{},new Set()).length'),200,'Restore brings signs back without changing rank');
+assert.equal(run("Object.values(wordLists).flat().every(w=>signs.some(s=>s.entryId===w))"),true,'Word lists use real sign names');
+assert.equal(run("wordLists.first31.length + wordLists.problematic.length"),31);
+assert.equal(run("wordLists.first31.some(w=>wordLists.problematic.includes(w))"),false);
+assert.equal(run("matchingSigns(signs,{minRecordings:'1'},new Set()).length"),200,'Unknown counts must not hide signs');
+run("globalThis.found = countsBySign({hold:5, this_it:4, water:2, not_a_sign:1}); recordingCounts = found.counts;");
+assert.equal(run("found.unknown.join()"),'not_a_sign');
+assert.equal(run("matchingSigns(signs,{minRecordings:'4',maxRecordings:'5'},new Set()).map(s=>s.entryId).sort().join()"),'hold_2,this/it','Range includes both ends');
+assert.equal(run("matchingSigns(signs,{maxRecordings:'0'},new Set()).length"),197);
+assert.equal(run("matchingSigns(signs,{minRecordings:'1'},new Set()).length"),3);
+run("recordingCounts = null");
 assert.equal(run("escapeHTML('<script>\"&')"),'&lt;script&gt;&quot;&amp;');
 savedStorage.set('asl-sign-browser.shortlist.v1','invalid JSON');
 run('readShortlist()');
 assert.equal(getNode('storage-notice').hidden,false,'Invalid storage gives a useful visible warning');
 const report = {checkedAtUTC:new Date().toISOString(), status:'PASS',
-  checks:['multi-handshape exclusions','hidden sign persistence and restore','combined repetition/exclusion filters','repetition across morphemes and missing coding','repeated card label','search and alternate translations','exact handshape and motion filters','empty state selection','reset filter values','original ranks','shortlist save/restore logic','CSV escaping and exact variants','200 initial cards','no initial iframe','HTML escaping','storage failure warning'],
+  checks:['word lists','recording range and folder names','multi-handshape exclusions','hidden sign persistence and restore','combined repetition/exclusion filters','repetition across morphemes and missing coding','repeated card label','search and alternate translations','exact handshape and motion filters','empty state selection','reset filter values','original ranks','shortlist save/restore logic','CSV escaping and exact variants','200 initial cards','no initial iframe','HTML escaping','storage failure warning'],
   limitation:'VM logic checks with minimal DOM/storage stubs. No real browser rendering, media playback, localStorage or download UI was tested.'};
 fs.writeFileSync(path.join(dir,'ui_logic_report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
