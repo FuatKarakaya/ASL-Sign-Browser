@@ -5,3 +5,4 @@
 .in-list .hide-sign { display: none; }
 .recording-range{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}.recording-range input{width:64px;height:41px;padding:9px 8px;background:#fff;border:1px solid #cbd9cf;border-radius:7px;color:inherit}.recording-range input:disabled{opacity:.4}
 .recording-count{display:block;font-size:11px;margin:10px 0 0;opacity:.8}#recordings-notice{font-size:12px;color:#994820}
+.recording-range select{max-width:none}

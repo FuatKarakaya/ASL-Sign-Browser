@@ -2,11 +2,13 @@
 
     python server.py [--port 8000] [--recordings <folder>]
 
-GET /api/recordings -> {"counts": {"<folder name>": <number of .csv takes>, ...}}
+GET /api/recordings -> {"counts": {"<folder name>": <number of .csv takes>, ...}, "people": {"<person>": {"<folder name>": <takes>, ...}, ...}}
+The person comes from the file name, <word>_<person>_<YYYYMMDD>_<HHMMSS>.csv; takes without a person are only in "counts".
 The recordings folder is only read, never changed. It is counted again on every request.
 """
 import argparse
 import json
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +19,18 @@ RECORDINGS = HERE.parent / "recordings"                         # t-edge-gloves/
 
 def count_recordings(folder):
     """One take is a .csv with a .json next to it, so only the .csv files are counted."""
-    return {d.name: sum(1 for _ in d.glob("*.csv")) for d in sorted(Path(folder).iterdir()) if d.is_dir()}
+    counts, people = {}, {}
+    for d in sorted(Path(folder).iterdir()):
+        if not d.is_dir():
+            continue
+        takes = [f.stem for f in d.glob("*.csv")]
+        counts[d.name] = len(takes)
+        for take in takes:
+            person = re.fullmatch(re.escape(d.name) + r"_(.+)_\d{8}_\d{6}", take)
+            if person:
+                words = people.setdefault(person[1].lower(), {})
+                words[d.name] = words.get(d.name, 0) + 1
+    return {"counts": counts, "people": dict(sorted(people.items()))}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -33,7 +46,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.split("?")[0] != "/api/recordings":
             return super().do_GET()
         try:
-            status, answer = 200, {"counts": count_recordings(self.recordings)}
+            status, answer = 200, count_recordings(self.recordings)
         except OSError as error:
             status, answer = 500, {"error": f"Cannot read {self.recordings}: {error.strerror}"}
         body = json.dumps(answer, ensure_ascii=False).encode("utf-8")

@@ -3,8 +3,8 @@ const signs = window.ASL_DATA.signs;
 const storageKey = 'asl-sign-browser.shortlist.v1';
 // Named word lists for the "Word list" menu. To add one, add a line with the sign names (entryId in data.js).
 const wordLists = {
-  // The first 31 recorded words, without the ones in "problematic".
-  first31: ['better', 'deaf_1', 'drink', 'everyday', 'hello', 'hold_2', 'me', 'milk',
+  // The first 31 recorded words without the 8 in "problematic".
+  first23: ['better', 'deaf_1', 'drink', 'everyday', 'hello', 'hold_2', 'me', 'milk',
     'must', 'this/it', 'tomorrow', 'water', 'why', 'woman_2', 'yes', 'you',
     'dog', 'hot', 'like', 'my', 'where', 'who', 'will'],
   // Words the glove models mix up with each other.
@@ -21,7 +21,9 @@ let activePlayer = null;
 const preferencesKey = 'asl-sign-browser.exclusions.v1';
 let hiddenSigns = new Set();
 let excludedHandshapes = new Set();
-let recordingCounts = null;   // entryId -> number of recordings; null while unknown (see loadRecordings)
+let recordingCounts = null;   // entryId -> number of recordings by the chosen person; null while unknown (see loadRecordings)
+let recordings = null;        // {all: counts, people: {person: counts}}, each counts as above
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 function countsBySign(folders) {
   const byFolder = new Map(signs.map(s => [s.entryId.replace(/[^\w-]/g, '_'), s.entryId]));
@@ -32,6 +34,25 @@ function countsBySign(folders) {
     if (entryId) counts.set(entryId, (counts.get(entryId) || 0) + count); else unknown.push(folder);
   }
   return {counts, unknown};
+}
+
+// "" = everyone. Sets the numbers on the cards and for the min-max filter.
+function countFor(person) {
+  recordingCounts = !recordings ? null : person ? recordings.people[person] || new Map() : recordings.all;
+}
+
+function recordingLabel(sign) {
+  if (!recordingCounts) return '';
+  const count = recordingCounts.get(sign.entryId) || 0, person = $('recorded-by').value;
+  const people = Object.entries(recordings.people).map(([name, counts]) => [name, counts.get(sign.entryId) || 0]).filter(([, n]) => n);
+  return `${count} recording${count === 1 ? '' : 's'}` + (person ? ` by ${capital(person)}` : people.length ? ` (${people.map(([name, n]) => `${capital(name)} ${n}`).join(', ')})` : '');
+}
+
+function fillPeople() {
+  const select = $('recorded-by'), people = Object.keys(recordings?.people || {}), chosen = people.includes(select.value) ? select.value : '';
+  select.replaceChildren(new Option(people.length === 2 ? people.map(capital).join(' + ') : 'Everyone', ''), ...people.map(name => new Option(`Only ${capital(name)}`, name)));
+  select.value = chosen;
+  select.disabled = !people.length;
 }
 
 function inRecordingRange(sign, min, max) {
@@ -182,7 +203,7 @@ function cardHTML(s) {
     <div class="card-top"><span class="rank">${s.rank}</span><h2><a href="${e(s.source)}" target="_blank" rel="noopener">${e(s.name)}</a></h2>
     <button class="copy-name" type="button" aria-label="Copy ${e(s.name)}">Copy</button><button class="hide-sign" type="button" aria-label="Hide ${e(s.name)}">Hide</button><button class="save" type="button" data-id="${e(s.id)}" aria-pressed="false">&#9734;</button><button class="back" type="button" aria-label="Close video for ${e(s.name)}" hidden>&times;</button></div>
     <div class="card-body"><div class="card-summary"><div class="overview">${s.handshape.image ? `<img class="handshape" src="${e(s.handshape.image)}" alt="${e(s.handshape.name)} handshape" loading="lazy" width="90" height="90">` : '<span class="image-error">Image unavailable</span>'}</div><button class="play" type="button" aria-label="Play ${e(s.name)}">&#9654; Play</button></div>
-    ${recordingCounts ? `<span class="recording-count">${recordingCounts.get(s.entryId) || 0} recordings</span>` : ''}${repetitionStatus(s) === 'repeated' ? '<span class="repeat-label">Repeated movement</span>' : ''}<div class="video-wrap" hidden></div><p class="media-status error" role="status" hidden></p></div></article>`;
+    ${recordingCounts ? `<span class="recording-count">${e(recordingLabel(s))}</span>` : ''}${repetitionStatus(s) === 'repeated' ? '<span class="repeat-label">Repeated movement</span>' : ''}<div class="video-wrap" hidden></div><p class="media-status error" role="status" hidden></p></div></article>`;
 }
 
 function render() {
@@ -239,7 +260,8 @@ function render() {
 }
 
 function resetFilters() {
-  $('word-list').value = ''; $('sort').value = ''; $('search').value = ''; $('handshape').value = ''; $('motion').value = ''; $('repetition').value = ''; $('min-recordings').value = ''; $('max-recordings').value = ''; $('shortlist-only').checked = false;
+  $('word-list').value = ''; $('sort').value = ''; $('search').value = ''; $('handshape').value = ''; $('motion').value = ''; $('repetition').value = ''; $('min-recordings').value = ''; $('max-recordings').value = ''; $('recorded-by').value = ''; $('shortlist-only').checked = false;
+  countFor('');
   excludedHandshapes.clear(); saveExclusions(); render();
 }
 
@@ -252,17 +274,19 @@ async function loadRecordings() {
     const answer = await response.json();
     if (!response.ok) throw new Error(answer.error);
     const {counts, unknown} = countsBySign(answer.counts);
-    next = counts;
-    if (unknown.length) notice = `Recorded, but not one of these ${signs.length} signs: ${unknown.join(', ')}`;
+    next = {all: counts, people: Object.fromEntries(Object.entries(answer.people || {}).map(([name, folders]) => [name, countsBySign(folders).counts]))};
+    if (!answer.people) notice = 'To choose between people, close the server window and open it again.';
+    if (unknown.length) notice += `Recorded, but not one of these ${signs.length} signs: ${unknown.join(', ')}`;
   } catch (error) {
     notice = `Recording counts are unavailable. ${error.message}`;
   }
   $('recordings-notice').textContent = notice;
   $('recordings-notice').hidden = !notice;
   $('min-recordings').disabled = $('max-recordings').disabled = !next;
-  const key = counts => JSON.stringify(counts && [...counts]);
-  if (key(next) === key(recordingCounts)) return;   // nothing new: do not interrupt a playing video
-  recordingCounts = next;
+  const key = value => JSON.stringify(value, (_, v) => v instanceof Map ? [...v] : v);
+  if (key(next) === key(recordings)) return;   // nothing new: do not interrupt a playing video
+  recordings = next;
+  fillPeople(); countFor($('recorded-by').value);
   render();
 }
 
@@ -289,6 +313,7 @@ $('restore-hidden').addEventListener('click', () => { hiddenSigns.clear(); saveE
 $('clear-exclusions').addEventListener('click', () => { excludedHandshapes.clear(); saveExclusions(); render(); });
 for (const id of ['search','min-recordings','max-recordings']) $(id).addEventListener('input', render);
 for (const id of ['word-list','sort','handshape','motion','repetition','shortlist-only']) $(id).addEventListener('change', render);
+$('recorded-by').addEventListener('change', () => { countFor($('recorded-by').value); render(); });
 for (const id of ['reset','empty-reset']) $(id).addEventListener('click', resetFilters);
 $('export').addEventListener('click', () => {
   const selected = signs.filter(s => shortlist.has(s.id));

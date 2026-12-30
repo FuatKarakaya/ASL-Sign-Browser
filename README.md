@@ -16,7 +16,7 @@ For a ZIP download, open a terminal in the extracted folder (the one containing 
 
 Open **http://127.0.0.1:8000/**. Stop with Ctrl+C. Use the same browser, hostname and port to retain your shortlist. Videos play locally; handshape images and external links require internet access. Visible cards preload their videos. Frequency determines card order, but the cards do not display frequency numbers.
 
-`server.py` also counts the glove recordings in `../recordings` (the app sits in `t-edge-gloves/words`) (one folder per word, one `.csv` per take; read only). Cards show the count and **Recordings min–max** filters by it; both ends are included, and 0–0 lists words with no recordings. Counts refresh when the page gets focus. Use `--recordings <folder>` for another location. Folder names that differ from the sign name go in `recordingAliases` in `app.js`; word lists are in `wordLists`.
+`server.py` also counts the glove recordings in `../recordings` (the app sits in `t-edge-gloves/words`) (one folder per word, one `.csv` per take; read only). The menu next to **Recordings** counts one person only or everyone; the person comes from the file name. Cards show the count and **Recordings min–max** filters by it; both ends are included, and 0–0 lists words with no recordings. Counts refresh when the page gets focus. Use `--recordings <folder>` for another location. Folder names that differ from the sign name go in `recordingAliases` in `app.js`; word lists are in `wordLists`.
 
 ## Preparation
 

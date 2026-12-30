@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ASL signs</title><link rel="stylesheet" href="styles.css"><script defer src="data.js"></script><script defer src="app.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ASL signs</title><link rel="stylesheet" href="styles.css?v=3"><script defer src="data.js?v=2"></script><script defer src="app.js?v=3"></script></head>
 <body><main><div class="toolbar">
 <strong id="result-count" role="status" aria-live="polite">200 signs</strong>
 <input id="search" type="search" aria-label="Search signs or translations" placeholder="Search signs..." autocomplete="off">
@@ -9,7 +9,7 @@
 <details class="exclude-menu"><summary id="exclusion-summary">Exclude handshapes</summary><div class="exclude-panel"><button id="clear-exclusions" type="button">Clear exclusions</button><div id="handshape-exclusions"></div></div></details>
 <select id="motion" aria-label="Motion status"><option value="">All motion</option><option>Dynamic</option><option>Static candidate</option><option>Unclear</option></select>
 <select id="repetition" aria-label="Repeated movement"><option value="">All repetition</option><option value="repeated">Repeated movement</option><option value="non-repeated">Non-repeated movement</option><option value="unclear">Repetition unclear</option></select>
-<span class="recording-range">Recordings <input id="min-recordings" type="number" min="0" step="1" placeholder="min" aria-label="Fewest recordings" disabled>&ndash;<input id="max-recordings" type="number" min="0" step="1" placeholder="max" aria-label="Most recordings" disabled></span>
+<span class="recording-range">Recordings <select id="recorded-by" aria-label="Whose recordings to count" disabled><option value="">Everyone</option></select><input id="min-recordings" type="number" min="0" step="1" placeholder="min" aria-label="Fewest recordings" disabled>&ndash;<input id="max-recordings" type="number" min="0" step="1" placeholder="max" aria-label="Most recordings" disabled></span>
 <button id="reset" type="button">Reset</button>
 <label class="shortlist-filter"><input id="shortlist-only" type="checkbox"> Shortlist <span id="shortlist-count">0</span></label>
 <button id="export" type="button" disabled>Export shortlist</button><button id="restore-hidden" type="button" hidden>Restore hidden signs</button></div>
