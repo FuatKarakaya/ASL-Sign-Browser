@@ -3,10 +3,6 @@ const signs = window.ASL_DATA.signs;
 const storageKey = 'asl-sign-browser.shortlist.v1';
 // Named word lists for the "Word list" menu. To add one, add a line with the sign names (entryId in data.js).
 const wordLists = {
-  // The first 31 recorded words without the 8 in "problematic".
-  first23: ['better', 'deaf_1', 'drink', 'everyday', 'hello', 'hold_2', 'me', 'milk',
-    'must', 'this/it', 'tomorrow', 'water', 'why', 'woman_2', 'yes', 'you',
-    'dog', 'hot', 'like', 'my', 'where', 'who', 'will'],
   // Words the glove models mix up with each other.
   problematic: ['see', 'let_me_see', 'soon_1', 'thank_you', 'friday', 'I_love_you', 'oh_I_see', 'light_2'],
 };

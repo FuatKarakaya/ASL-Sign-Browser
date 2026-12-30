@@ -74,8 +74,6 @@ assert.equal(getNode('repetition').value,'');
 run('hiddenSigns.clear(); saveExclusions()');
 assert.equal(run('matchingSigns(signs,{},new Set()).length'),200,'Restore brings signs back without changing rank');
 assert.equal(run("Object.values(wordLists).flat().every(w=>signs.some(s=>s.entryId===w))"),true,'Word lists use real sign names');
-assert.equal(run("wordLists.first23.length + wordLists.problematic.length"),31);
-assert.equal(run("wordLists.first23.some(w=>wordLists.problematic.includes(w))"),false);
 assert.equal(run("matchingSigns(signs,{minRecordings:'1'},new Set()).length"),200,'Unknown counts must not hide signs');
 run("globalThis.found = countsBySign({hold:5, this_it:4, water:2, not_a_sign:1}); recordingCounts = found.counts;");
 assert.equal(run("found.unknown.join()"),'not_a_sign');
